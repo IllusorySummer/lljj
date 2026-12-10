@@ -1,0 +1,62 @@
+{
+  "songs": [
+    {
+      "id": "default-song-001",
+      "seq": 1,
+      "name": "连名带姓",
+      "singer": "张惠妹",
+      "language": "国语",
+      "style": "流行",
+      "pay": null,
+      "guard": 0,
+      "remark": null,
+      "first": "L",
+      "pinned": false,
+      "is_new": false
+    }
+  ],
+  "settings": {
+    "title": "铃鹿卷卷的歌单",
+    "profile": {
+      "name": "铃鹿卷卷",
+      "avatar": "avatar.2ee7f585.webp",
+      "hover_avatar": "avatar-hover.webp",
+      "room_id": "1880050526",
+      "uid": "3546912221301376"
+    },
+    "favicon_image": "",
+    "background_image": "",
+    "songlist": {
+      "command": "点歌 $",
+      "new_days": 20
+    },
+    "calendar": {
+      "public_enabled": false,
+      "name": "直播日历",
+      "duration_minutes": 180
+    },
+    "intro": {
+      "title": "铃鹿卷卷",
+      "body": "我是铃鹿卷卷，一只白唇鹿。之前在深深的森林里生活，经常和叽叽喳喳的利兹一起探险！\n来到琥澈学园后，我喜欢在学院后的小草坪上唱歌和晒月亮，感觉很舒服！\n希望大家多来捕捉我唱歌！",
+      "idcard_image": "idcard-2fff94f6cd6f.webp"
+    },
+    "intro_enabled": true,
+    "github_enabled": true,
+    "activity": {
+      "enabled": false,
+      "button_text": "查看活动",
+      "show_delay_seconds": 3,
+      "restore_filter_on_open": true,
+      "link": "",
+      "content": null
+    },
+    "eggs": [],
+    "debut_date": "2025-07-09",
+    "upstream": {
+      "host": "",
+      "uid": "",
+      "link": ""
+    },
+    "last_sync": null
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "code": 0,
+  "message": "OK",
+  "ttl": 1,
+  "data": {
+    "bvid": "BV1irbN6DEYs",
+    "aid": 117229739838167,
+    "videos": 1,
+    "tid": 27,
+    "tname": "",
+    "copyright": 3,
+    "pic": "http://i2.hdslb.com/bfs/archive/8806686a525a2384577105203c614960c641358d.jpg",
+    "title": "想要上演一出疯狂的独角戏 | 「大女優さん / いよわ」【四时小路】",
+    "pubdate": 1788784100,
+    "ctime": 1788784101,
+    "state": 0,
+    "duration": 213,
+    "owner": {
+      "mid": 1512246445,
+      "name": "四时小路Komichi",
+      "face": "https://i1.hdslb.com/bfs/face/684639af2e074b39e0f5c979e5665dbad14f8961.jpg"
+    },
+    "dimension": {
+      "width": 1920,
+      "height": 1080,
+      "rotate": 0
+    }
+  }
+}

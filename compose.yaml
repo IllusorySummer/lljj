@@ -1,0 +1,27 @@
+name: lljj
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: lljj:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: Asia/Shanghai
+      SONGLIST_DEV_CORS_ORIGINS: ""
+      SONGLIST_UPSTREAM_MODE: live
+    volumes:
+      - songlist-data:/app/data
+      - songlist-assets:/app/assets/dist
+    stop_grace_period: 30s
+
+volumes:
+  songlist-data:
+    name: ${LLJJ_DATA_VOLUME:-lljj-data}
+  songlist-assets:
+    name: ${LLJJ_ASSETS_VOLUME:-lljj-assets}
