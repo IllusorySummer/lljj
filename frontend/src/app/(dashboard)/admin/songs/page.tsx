@@ -11,6 +11,7 @@ import {
   PageHeader,
 } from "@/components/admin/shell";
 import { SongFormDialog } from "@/components/admin/song-form";
+import { BiliIcon } from "@/components/ui/bili-icon";
 import { api } from "@/lib/api";
 import { splitTags, type SongAdmin, type SongAdminPage } from "@/lib/types";
 import { EMPTY_FILTERS, useFilteredSongs, type Filters } from "@/lib/use-songlist";
@@ -364,10 +365,24 @@ export default function AdminSongsPage() {
                       {song.style || "未分类"}
                     </td>
                     <td
-                      className="max-w-40 truncate px-3 py-2 text-muted-foreground"
+                      className="max-w-40 px-3 py-2 text-muted-foreground"
                       title={song.remark ?? ""}
                     >
-                      {song.remark}
+                      <div className="flex items-center gap-1.5">
+                        {song.remark_icon?.kind === "bilibili" ? (
+                          <a
+                            href={song.remark_icon.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            title="在 Bilibili 打开"
+                            aria-label={`在 Bilibili 打开《${song.name}》的备注链接`}
+                            className="shrink-0 text-black transition-colors hover:text-[#00a1d6]"
+                          >
+                            <BiliIcon className="size-[1.5em]" />
+                          </a>
+                        ) : null}
+                        <span className="truncate">{song.remark}</span>
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-amber-700">
                       {song.pay ?? ""}

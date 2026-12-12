@@ -12,6 +12,7 @@ dependencies = [
     "python-multipart>=0.0.20",
     "browser-use==0.11.9",
     "playwright>=1.58,<2",
+    "boto3>=1.35",
 ]
 
 [project.optional-dependencies]

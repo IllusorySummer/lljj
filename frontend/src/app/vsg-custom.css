@@ -112,6 +112,51 @@
   min-width: 0;
 }
 
+#app .song-row .remark-bili-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: auto;
+  border-radius: 4px;
+  color: #000000;
+  text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: color 160ms ease, opacity 160ms ease, visibility 160ms ease;
+}
+
+#app .song-row:hover .remark-bili-link,
+#app .song-row:focus-within .remark-bili-link {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+#app .song-row .remark-bili-link:hover {
+  color: #00a1d6;
+}
+
+#app .song-row .remark-bili-link:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 1px;
+}
+
+#app .song-row .remark-bili-icon {
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+}
+
+@media (max-width: 899px) {
+  #app .song-row .remark-bili-link {
+    display: none;
+  }
+}
+
 #app .badge-fresh {
   display: inline-block;
   margin-left: 4px;

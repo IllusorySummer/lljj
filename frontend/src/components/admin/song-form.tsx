@@ -35,6 +35,8 @@ interface FormState {
   style: string[];
   pay: string;
   remark: string;
+  remarkIcon: boolean;
+  remarkIconUrl: string;
   hidden: boolean;
   pinned: boolean;
   isNew: boolean;
@@ -47,6 +49,8 @@ const EMPTY: FormState = {
   style: [],
   pay: "",
   remark: "",
+  remarkIcon: false,
+  remarkIconUrl: "",
   hidden: false,
   pinned: false,
   isNew: false,
@@ -60,6 +64,8 @@ function toForm(song: SongAdmin): FormState {
     style: splitTags(song.style),
     pay: song.pay == null ? "" : String(song.pay),
     remark: song.remark ?? "",
+    remarkIcon: song.remark_icon?.kind === "bilibili",
+    remarkIconUrl: song.remark_icon?.url ?? "",
     hidden: !song.visible,
     pinned: song.pinned,
     isNew: song.is_new,
@@ -221,6 +227,11 @@ export function SongFormDialog({
       setError("歌名不能为空");
       return;
     }
+    const remarkIconUrl = form.remarkIconUrl.trim();
+    if (form.remarkIcon && !remarkIconUrl) {
+      setError("显示 Bilibili 图标时，跳转链接不能为空");
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -232,6 +243,9 @@ export function SongFormDialog({
       style: form.style.join("/"),
       pay: form.pay === "" ? null : Number(form.pay),
       remark: form.remark.trim() || null,
+      remark_icon: form.remarkIcon
+        ? { kind: "bilibili", url: remarkIconUrl }
+        : null,
       visible: !form.hidden,
       pinned: form.pinned,
       is_new: form.isNew,
@@ -329,13 +343,36 @@ export function SongFormDialog({
             </div>
 
             <div className="col-span-2">
-              <Field label="备注">
+              <Field label="备注" plain>
                 <input
                   value={form.remark}
                   onChange={(e) => set("remark", e.target.value)}
                   placeholder="会显示在歌单的备注列"
                   className={inputClass}
                 />
+                <label className="mt-1 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.remarkIcon}
+                    onChange={(e) => set("remarkIcon", e.target.checked)}
+                    aria-label="备注展示B站图标"
+                    className="size-4 accent-[var(--brand-strong)]"
+                  />
+                  备注展示B站图标
+                </label>
+                {form.remarkIcon ? (
+                  <input
+                    type="url"
+                    required
+                    value={form.remarkIconUrl}
+                    onChange={(e) => set("remarkIconUrl", e.target.value)}
+                    aria-label="Bilibili 备注图标跳转链接"
+                    placeholder="https://www.bilibili.com/video/BV…"
+                    autoComplete="url"
+                    spellCheck={false}
+                    className={inputClass}
+                  />
+                ) : null}
               </Field>
             </div>
           </div>
@@ -345,6 +382,7 @@ export function SongFormDialog({
               type="checkbox"
               checked={form.hidden}
               onChange={(e) => set("hidden", e.target.checked)}
+              aria-label="是否隐藏"
               className="size-4 accent-[var(--brand-strong)]"
             />
             是否隐藏

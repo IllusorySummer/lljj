@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -37,6 +37,13 @@ class Settings(BaseSettings):
 
     bilibili_timeout: float = 15.0
     bilibili_cache_ttl_minutes: int = 1440
+
+    s3_endpoint: str = Field(default="", validation_alias="S3_ENDPOINT")
+    s3_region: str = Field(default="us-east-1", validation_alias="S3_REGION")
+    s3_bucket: str = Field(default="", validation_alias="S3_BUCKET")
+    s3_force_path_style: bool = Field(default=True, validation_alias="S3_FORCE_PATH_STYLE")
+    s3_access_key: str = Field(default="", validation_alias="S3_ACCESS_KEY")
+    s3_secret_key: str = Field(default="", validation_alias="S3_SECRET_KEY")
 
     @field_validator("upstream_uid")
     @classmethod

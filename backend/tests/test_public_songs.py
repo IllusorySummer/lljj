@@ -109,3 +109,18 @@ def test_new_days_setting_invalidates_public_cache() -> None:
 
     second = client.get("/api/songs")
     assert second.json()["songs"][0]["is_new"] is False
+
+
+def test_public_song_includes_optional_bilibili_remark_icon() -> None:
+    _seed("remark-icon", "备注图标", "2026-10-08T14:00:00+00:00", 1)
+    url = "https://www.bilibili.com/video/BV1xx411c7XX"
+
+    def configure(doc: dict) -> None:
+        doc["songs"][0]["remark"] = "文字备注"
+        doc["songs"][0]["remark_icon"] = {"kind": "bilibili", "url": url}
+
+    songs_store.update(configure)
+    payload, _ = songs.public_payload()
+
+    assert payload["songs"][0]["remark"] == "文字备注"
+    assert payload["songs"][0]["remark_icon"] == {"kind": "bilibili", "url": url}

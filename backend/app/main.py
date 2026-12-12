@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,7 @@ from app.branding import replace_name
 from app.bootstrap import bootstrap
 from app.config import settings
 from app.errors import register_error_handlers
+from app.services.object_storage import object_storage
 from app.routers import analytics, auth, media, public
 from app.routers.admin import calendar as admin_calendar
 from app.routers.admin import settings as admin_settings
@@ -59,6 +61,19 @@ _SECURITY_HEADERS = {
 }
 
 
+def _security_headers() -> dict[str, str]:
+    headers = dict(_SECURITY_HEADERS)
+    if object_storage.configured:
+        parts = urlsplit(object_storage.config.s3_endpoint)
+        if parts.scheme in {"http", "https"} and parts.netloc:
+            origin = f"{parts.scheme}://{parts.netloc}"
+            headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace(
+                "img-src 'self' data: blob:;",
+                f"img-src 'self' data: blob: {origin};",
+            )
+    return headers
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title=replace_name("$name的歌单 API"),
@@ -73,10 +88,12 @@ def create_app() -> FastAPI:
 
     app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 
+    security_headers = _security_headers()
+
     @app.middleware("http")
-    async def _security_headers(request: Request, call_next):
+    async def _add_security_headers(request: Request, call_next):
         response = await call_next(request)
-        for header, value in _SECURITY_HEADERS.items():
+        for header, value in security_headers.items():
             response.headers.setdefault(header, value)
         return response
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { NavArrowDown, NavArrowUp, PinSolid } from "iconoir-react";
 
 import { VsSearchFilter } from "@/components/public/vsg-search-filter";
+import { BiliIcon } from "@/components/ui/bili-icon";
 import { copyText } from "@/lib/api";
 import { GUARD_LABELS, SC_COLORS, requestText, type ActivityConfig, type Song } from "@/lib/types";
 import type { Facets, Filters } from "@/lib/use-songlist";
@@ -182,6 +183,20 @@ export function VsSongList({
                       </span>
                     ) : null}
                     <span className="remark-text">{song.remark}</span>
+                    {song.remark_icon?.kind === "bilibili" ? (
+                      <a
+                        href={song.remark_icon.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="remark-bili-link"
+                        title="在 Bilibili 打开"
+                        aria-label={`在 Bilibili 打开《${song.name}》的备注链接`}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      >
+                        <BiliIcon className="remark-bili-icon" />
+                      </a>
+                    ) : null}
                   </div>
                 </div>
               </div>

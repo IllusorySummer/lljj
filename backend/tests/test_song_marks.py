@@ -117,3 +117,23 @@ def test_create_marks_new_and_optional_pin(actor: User) -> None:
 
     pinned = songs.create(actor, SongCreate(name="新歌二", singer="歌手", pinned=True))
     assert songs.locate(pinned.id).pinned_at is not None
+
+def test_remark_icon_can_be_configured_and_removed(actor: User) -> None:
+    song_id = seed("s_remark_icon")
+    url = "https://www.bilibili.com/video/BV1xx411c7XX"
+
+    saved = save(actor, song_id, remark="文字备注", remark_icon={"kind": "bilibili", "url": url})
+
+    assert saved.remark == "文字备注"
+    assert saved.remark_icon is not None
+    assert saved.remark_icon.kind == "bilibili"
+    assert saved.remark_icon.url == url
+
+    cleared = save(actor, song_id, remark_icon=None)
+    assert cleared.remark == "文字备注"
+    assert cleared.remark_icon is None
+
+@pytest.mark.parametrize("url", ["", "javascript:alert(1)", "/video/BV1xx411c7XX"])
+def test_remark_icon_rejects_unsafe_or_relative_urls(url: str) -> None:
+    with pytest.raises(ValueError, match="HTTP"):
+        SongCreate(name="测试", remark_icon={"kind": "bilibili", "url": url})

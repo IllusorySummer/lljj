@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import logging
 import re
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.config import settings
 from app.errors import Invalid, UpstreamUnavailable
@@ -12,11 +15,22 @@ from app.models.user import User
 from app.services import audit
 from app.services import settings as settings_service
 from app.services.bilibili import image_suffix, normalize_image_url
+from app.services.object_storage import ObjectStorageNotConfigured, object_storage
+from app.storage import paths
 from app.storage.seeds import settings_store
 from app.util import now_iso
 
 OPUS_API = "https://api.bilibili.com/x/polymer/web-dynamic/v1/opus/detail"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+ACTIVITY_ASSET_RE = re.compile(r"^activity-[0-9a-f]{12}\.(png|jpg|jpeg|webp|avif)$")
+ACTIVITY_CONTENT_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".avif": "image/avif",
+}
+logger = logging.getLogger(__name__)
 _HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -26,6 +40,70 @@ _HEADERS = {
 }
 _OPUS_PATH = re.compile(r"^/opus/(\d+)(?:/)?$")
 _SHORT_OPUS_PATH = re.compile(r"^/(\d+)(?:/)?$")
+
+
+def store_activity_image(data: bytes, suffix: str) -> str:
+    if not object_storage.configured:
+        return settings_service.store_image(data, suffix, prefix="activity")
+    digest = hashlib.sha256(data).hexdigest()[:12]
+    filename = f"activity-{digest}{suffix}"
+    object_storage.put_bytes(
+        filename,
+        data,
+        content_type=ACTIVITY_CONTENT_TYPES[suffix],
+        cache_control="public, max-age=31536000, immutable",
+    )
+    return filename
+
+
+def drop_activity_assets(names: set[str]) -> None:
+    if not object_storage.configured:
+        settings_service.drop_assets(names)
+        return
+    for name in sorted(names):
+        if not ACTIVITY_ASSET_RE.fullmatch(name):
+            continue
+        try:
+            object_storage.delete(name)
+        except (BotoCoreError, ClientError) as exc:
+            logger.warning("删除活动图片 %s 失败：%s", name, exc)
+
+
+def activity_asset_url(filename: str) -> str | None:
+    if not object_storage.configured or not ACTIVITY_ASSET_RE.fullmatch(filename):
+        return None
+    return object_storage.presigned_get(filename, expires_seconds=300)
+
+
+def migrate_activity_assets() -> dict[str, int]:
+    if not object_storage.configured:
+        raise ObjectStorageNotConfigured("未配置对象存储，活动图片继续保存在本机")
+    uploaded = 0
+    already_current = 0
+    for path in sorted(paths.assets_dir().glob("activity-*")):
+        if not path.is_file() or not ACTIVITY_ASSET_RE.fullmatch(path.name):
+            continue
+        size = path.stat().st_size
+        try:
+            metadata = object_storage.head(path.name)
+            if metadata["size"] == size:
+                already_current += 1
+                continue
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code") or "")
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status != 404 and code not in {"404", "NoSuchKey", "NotFound"}:
+                raise
+        object_storage.put_bytes(
+            path.name,
+            path.read_bytes(),
+            content_type=ACTIVITY_CONTENT_TYPES[path.suffix.lower()],
+            cache_control="public, max-age=31536000, immutable",
+        )
+        if object_storage.head(path.name)["size"] != size:
+            raise RuntimeError(f"活动图片 {path.name} 上传后校验失败")
+        uploaded += 1
+    return {"uploaded": uploaded, "already_current": already_current}
 
 
 def parse_opus_link(raw: str) -> tuple[str, str]:
@@ -92,7 +170,7 @@ def _text_of(paragraph: dict) -> str:
 
 
 def _download_name(data: bytes, suffix: str) -> str:
-    return settings_service.store_image(data, suffix, prefix="activity")
+    return store_activity_image(data, suffix)
 
 
 async def _download_image(client: httpx.AsyncClient, url: str, downloaded: set[str]) -> str:
@@ -182,10 +260,10 @@ async def fetch_content(link: str, *, preserve: set[str] | None = None) -> Activ
                     )
                 )
     except UpstreamUnavailable:
-        settings_service.drop_assets(downloaded - preserved)
+        drop_activity_assets(downloaded - preserved)
         raise
     except (httpx.HTTPError, ValueError, TypeError, OSError) as exc:
-        settings_service.drop_assets(downloaded - preserved)
+        drop_activity_assets(downloaded - preserved)
         raise UpstreamUnavailable("读取 B 站动态失败，请稍后重试", detail=str(exc)) from exc
 
     return ActivityContent(
@@ -228,7 +306,7 @@ async def update(actor: User, payload: ActivityUpdate) -> ActivityConfig:
         doc["revision"] = doc.get("revision", 0) + 1
 
     settings_store.update(mutate)
-    settings_service.drop_assets(content_images(current.content) - content_images(resolved.content))
+    drop_activity_assets(content_images(current.content) - content_images(resolved.content))
     audit.record(
         actor_id=actor.id,
         actor_nickname=actor.nickname,

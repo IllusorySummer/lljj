@@ -1,5 +1,10 @@
 export type Role = "system_admin" | "admin" | "manager";
 
+export interface RemarkIcon {
+  kind: "bilibili";
+  url: string;
+}
+
 export interface Song {
   id: string;
   seq: number;
@@ -10,6 +15,7 @@ export interface Song {
   pay: number | null;
   guard: number;
   remark: string | null;
+  remark_icon: RemarkIcon | null;
   first: string;
   pinned: boolean;
   is_new: boolean;

@@ -111,6 +111,51 @@ def cmd_stats(args: argparse.Namespace) -> int:
     print(json.dumps(songs.stats(), ensure_ascii=False, indent=2))
     return 0
 
+
+def cmd_s3_check(args: argparse.Namespace) -> int:
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from app.services.object_storage import ObjectStorageNotConfigured, object_storage
+
+    try:
+        result = object_storage.check_connection()
+    except ObjectStorageNotConfigured as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "Unknown")
+        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", "-")
+        print(f"对象存储连接失败：{code}（HTTP {status}）", file=sys.stderr)
+        return 1
+    except BotoCoreError as exc:
+        print(f"对象存储连接失败：{type(exc).__name__}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_s3_migrate_activity(args: argparse.Namespace) -> int:
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from app.services import activity as activity_service
+    from app.services.object_storage import ObjectStorageNotConfigured
+
+    try:
+        result = activity_service.migrate_activity_assets()
+    except ObjectStorageNotConfigured as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "Unknown")
+        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", "-")
+        print(f"活动图片迁移失败：{code}（HTTP {status}）", file=sys.stderr)
+        return 1
+    except BotoCoreError as exc:
+        print(f"活动图片迁移失败：{type(exc).__name__}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="app.cli",
@@ -137,6 +182,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     stats = sub.add_parser("stats", help="打印歌单统计")
     stats.set_defaults(func=cmd_stats)
+
+    s3 = sub.add_parser("s3", help="对象存储")
+    s3_sub = s3.add_subparsers(dest="action", required=True)
+    s3_check = s3_sub.add_parser("check", help="检查对象存储配置与连接")
+    s3_check.set_defaults(func=cmd_s3_check)
+    s3_migrate = s3_sub.add_parser("migrate-activity", help="将本地活动图片迁移到对象存储")
+    s3_migrate.set_defaults(func=cmd_s3_migrate_activity)
 
     return parser
 

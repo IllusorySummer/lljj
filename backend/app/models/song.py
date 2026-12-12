@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -9,10 +10,33 @@ MAX_SINGER = 200
 MAX_LANGUAGE = 24
 MAX_STYLE = 60
 MAX_REMARK = 200
+MAX_REMARK_ICON_URL = 500
 
 
 def _clean(value: str | None, limit: int) -> str:
     return " ".join((value or "").split())[:limit]
+
+class RemarkIcon(BaseModel):
+
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["bilibili"]
+    url: str
+
+    @field_validator("url")
+    @classmethod
+    def _valid_url(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if len(cleaned) > MAX_REMARK_ICON_URL:
+            raise ValueError("备注图标链接不能超过 500 个字符")
+        parsed = urlparse(cleaned)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or any(char.isspace() for char in cleaned)
+        ):
+            raise ValueError("备注图标链接必须是有效的 HTTP(S) URL")
+        return cleaned
 
 class Song(BaseModel):
 
@@ -28,6 +52,7 @@ class Song(BaseModel):
     pay: float | None = None
     guard: int = 0
     remark: str | None = None
+    remark_icon: RemarkIcon | None = None
     video: str | None = None
     first: str = ""
 
@@ -56,6 +81,7 @@ class SongPublic(BaseModel):
     pay: float | None
     guard: int
     remark: str | None
+    remark_icon: RemarkIcon | None
     first: str
     pinned: bool
     is_new: bool
@@ -93,6 +119,7 @@ class SongCreate(BaseModel):
     pay: float | None = Field(default=None, ge=0)
     guard: int = Field(default=0, ge=0, le=3)
     remark: str | None = None
+    remark_icon: RemarkIcon | None = None
     video: str | None = None
     first: str = ""
     visible: bool = True
@@ -120,6 +147,7 @@ class SongUpdate(BaseModel):
     pay: float | None = Field(default=None, ge=0)
     guard: int | None = Field(default=None, ge=0, le=3)
     remark: str | None = None
+    remark_icon: RemarkIcon | None = None
     video: str | None = None
     first: str | None = None
     visible: bool | None = None

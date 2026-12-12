@@ -314,7 +314,9 @@ window.__h = {
     if (!d) return null;
     var inputs = [].slice.call(d.querySelectorAll('input'));
     var select = d.querySelector('select');
-    var check = d.querySelector('input[type=checkbox]');
+    var check = d.querySelector('input[aria-label="是否隐藏"]');
+    var remarkIcon = d.querySelector('input[aria-label="备注展示B站图标"]');
+    var remarkIconUrl = d.querySelector('input[aria-label="Bilibili 备注图标跳转链接"]');
     return {
       name: inputs[0] ? inputs[0].value : null,
       singer: inputs[1] ? inputs[1].value : null,
@@ -322,6 +324,8 @@ window.__h = {
       style: window.__h.chips('曲风'),
       pay: select ? select.value : null,
       payOptions: select ? [].slice.call(select.options).map(function (o) { return o.textContent; }) : null,
+      remarkIcon: remarkIcon ? remarkIcon.checked : null,
+      remarkIconUrl: remarkIconUrl ? remarkIconUrl.value : null,
       hidden: check ? check.checked : null,
       text: d.innerText.replace(/\\n/g, ' | ')
     };
@@ -556,6 +560,8 @@ async function main() {
       eq("新歌默认不隐藏", blank.hidden, false);
       eq("付费枚举", blank.payOptions, ["无", "30SC", "50SC", "100SC"]);
       eq("语言默认空", blank.language, []);
+      check("备注图标配置文案", blank.text.includes("备注展示B站图标") && !blank.text.includes("显示 Bilibili 图标"));
+      check("备注图标配置不展示图标", await b.ev("window.__h.field('备注').querySelector('svg') === null"));
       check("没有「专属」字段", !blank.text.includes("专属"));
       check("没有「付费（硬币）」字样", !blank.text.includes("付费（硬币）"));
       check("没有「手工添加的歌曲」这句说明", !blank.text.includes("手工添加的歌曲"));
@@ -599,12 +605,21 @@ async function main() {
 
       await b.ev("(function(){var s=document.querySelector('[data-slot=dialog-content] select'); s.value='50'; s.dispatchEvent(new Event('change',{bubbles:true}));})()");
       await sleep(250);
-      await b.ev("(function(){document.querySelector('[data-slot=dialog-content] input[type=checkbox]').click();})()");
+      await b.ev("window.__h.field('备注').querySelector('input').focus()");
+      await b.type("文字备注");
+      await b.ev(`(function(){document.querySelector('input[aria-label="备注展示B站图标"]').click();})()`);
+      await sleep(300);
+      eq("勾选后链接输入为必填", await b.ev(`document.querySelector('input[aria-label="Bilibili 备注图标跳转链接"]').required`), true);
+      await b.ev(`document.querySelector('input[aria-label="Bilibili 备注图标跳转链接"]').focus()`);
+      await b.type("https://www.bilibili.com/video/BV1xx411c7XX");
+      await b.ev("(function(){document.querySelector('[data-slot=dialog-content] input[aria-label=是否隐藏]').click();})()");
       await sleep(250);
       const before = JSON.parse(await b.ev("JSON.stringify(window.__h.dialog())"));
       eq("保存前 语言", before.language, ["国语", "粤语"]);
       eq("保存前 曲风", before.style, ["流行", "测试新曲风"]);
       eq("保存前 付费", before.pay, "50");
+      eq("保存前 Bilibili 图标已勾选", before.remarkIcon, true);
+      eq("保存前 Bilibili 链接", before.remarkIconUrl, "https://www.bilibili.com/video/BV1xx411c7XX");
       eq("保存前 隐藏", before.hidden, true);
 
       await b.ev("(function(){var b=[].slice.call(document.querySelectorAll('[data-slot=dialog-content] button')).filter(function(x){return x.textContent.trim()==='保存';})[0]; b&&b.click();})()");
@@ -615,12 +630,14 @@ async function main() {
         var r = await fetch('/api/admin/songs', {headers:{Authorization:'Bearer ' + localStorage.getItem('suzuka.token')}});
         var d = await r.json();
         var hit = d.songs.filter(function(s){return s.name === '___自动化测试___';})[0];
-        return JSON.stringify(hit ? {language:hit.language, style:hit.style, pay:hit.pay, visible:hit.visible, origin:hit.origin} : null);
+        return JSON.stringify(hit ? {language:hit.language, style:hit.style, pay:hit.pay, remark:hit.remark, remarkIcon:hit.remark_icon, visible:hit.visible, origin:hit.origin} : null);
       })()`);
       eq("落库结果", JSON.parse(saved), {
         language: "国语/粤语",
         style: "流行/测试新曲风",
         pay: 50,
+        remark: "文字备注",
+        remarkIcon: { kind: "bilibili", url: "https://www.bilibili.com/video/BV1xx411c7XX" },
         visible: false,
         origin: "manual",
       });
@@ -639,6 +656,8 @@ async function main() {
       eq("编辑时读出现有标签", opened.language, ["国语", "粤语"]);
       eq("编辑时读出曲风", opened.style, ["流行", "测试新曲风"]);
       eq("编辑时读出付费", opened.pay, "50");
+      eq("编辑时读出 Bilibili 图标勾选", opened.remarkIcon, true);
+      eq("编辑时读出 Bilibili 链接", opened.remarkIconUrl, "https://www.bilibili.com/video/BV1xx411c7XX");
       eq("编辑时读出隐藏状态", opened.hidden, true);
 
       const clickBox = (n) =>
@@ -651,7 +670,7 @@ async function main() {
       await sleep(500);
       eq("点曲风下拉框空白处后标签仍在", JSON.parse(await b.ev("JSON.stringify(window.__h.chips('曲风'))")), ["流行", "测试新曲风"]);
 
-      await b.ev("(function(){document.querySelector('[data-slot=dialog-content] input[type=checkbox]').click();})()");
+      await b.ev("(function(){document.querySelector('[data-slot=dialog-content] input[aria-label=是否隐藏]').click();})()");
       await sleep(400);
       eq("点隐藏勾选框后标签仍在", JSON.parse(await b.ev("JSON.stringify(window.__h.chips('语言'))")), ["国语", "粤语"]);
 
@@ -661,6 +680,138 @@ async function main() {
 
       await b.ev("(function(){var b=document.querySelector('[data-slot=dialog-close]'); b&&b.click();})()");
       await sleep(700);
+    });
+
+    await section("备注 · Bilibili 图标与文字", async () => {
+      const openEditor = async () => {
+        await b.goto("/admin/songs/", 2600);
+        await b.ev(HELPERS);
+        await b.ev("(function(){var i=document.querySelector('input[type=search]'); i.focus();})()");
+        await b.type("___自动化测试___");
+        await sleep(700);
+        await b.ev("(function(){var b=document.querySelector('button[title=编辑]'); b&&b.click();})()");
+        await sleep(700);
+      };
+      const openPublic = async () => {
+        await b.goto("/", 2600);
+        await b.ev("(function(){var i=document.querySelector('.sf-input'); i.focus();})()");
+        await b.type("___自动化测试___");
+        await sleep(700);
+      };
+      const save = async () => {
+        await b.ev("(function(){var b=[].slice.call(document.querySelectorAll('[data-slot=dialog-content] button')).filter(function(x){return x.textContent.trim()==='保存';})[0]; b&&b.click();})()");
+        await b.waitFor("!document.querySelector('[data-slot=dialog-content]')");
+        await sleep(500);
+      };
+
+      await openEditor();
+      await b.ev("(function(){document.querySelector('[data-slot=dialog-content] input[aria-label=是否隐藏]').click();})()");
+      await save();
+      await openPublic();
+
+      eq("前台找到带备注图标的歌曲", await b.ev("document.querySelectorAll('.song-row').length"), 1);
+      const displayed = JSON.parse(await b.ev(`JSON.stringify((function(){
+        var row = document.querySelector('.song-row');
+        var link = row && row.querySelector('.remark-bili-link');
+        var text = row && row.querySelector('.remark-text');
+        var col = row && row.querySelector('.col-remarks');
+        if (!link || !text || !col) return null;
+        var linkStyle = getComputedStyle(link);
+        var colStyle = getComputedStyle(col);
+        var linkRect = link.getBoundingClientRect();
+        var colRect = col.getBoundingClientRect();
+        var bounds = [].slice.call(link.querySelectorAll('svg path, svg rect')).map(function(shape){
+          return shape.getBoundingClientRect();
+        });
+        var left = Math.min.apply(null, bounds.map(function(rect){return rect.left;}));
+        var right = Math.max.apply(null, bounds.map(function(rect){return rect.right;}));
+        var top = Math.min.apply(null, bounds.map(function(rect){return rect.top;}));
+        var bottom = Math.max.apply(null, bounds.map(function(rect){return rect.bottom;}));
+        return {
+          href: link.href,
+          target: link.target,
+          color: linkStyle.color,
+          visibility: linkStyle.visibility,
+          opacity: linkStyle.opacity,
+          pointerEvents: linkStyle.pointerEvents,
+          marginLeft: linkStyle.marginLeft,
+          rightGap: Math.round((colRect.right - linkRect.right) * 100) / 100,
+          colPaddingRight: parseFloat(colStyle.paddingRight),
+          contentWidth: Math.round((right - left) * 100) / 100,
+          contentHeight: Math.round((bottom - top) * 100) / 100,
+          textSize: parseFloat(getComputedStyle(text).fontSize),
+          textBeforeIcon: Boolean(text.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING),
+          text: text.textContent
+        };
+      })())`));
+      eq("备注链接", displayed.href, "https://www.bilibili.com/video/BV1xx411c7XX");
+      eq("备注链接新窗口打开", displayed.target, "_blank");
+      eq("备注图标为黑色", displayed.color, "rgb(0, 0, 0)");
+      eq("备注图标默认隐藏", displayed.visibility, "hidden");
+      eq("备注图标默认透明度为 0", displayed.opacity, "0");
+      eq("备注图标默认不响应点击", displayed.pointerEvents, "none");
+      eq("备注图标实际内容高度与文字字号一致", displayed.contentHeight, displayed.textSize);
+      check("备注图标实际内容保持原始宽高比", Math.abs(displayed.contentWidth / displayed.contentHeight - 18 / 16) < 0.02, JSON.stringify(displayed));
+      check("备注图标左边距自动撑开", parseFloat(displayed.marginLeft) > 0, JSON.stringify(displayed));
+      check("备注图标贴近备注列右缘", Math.abs(displayed.rightGap - displayed.colPaddingRight) <= 1, JSON.stringify(displayed));
+      eq("备注文字位于图标左侧", displayed.textBeforeIcon, true);
+      eq("备注文字保留", displayed.text, "文字备注");
+
+      const rowPoint = JSON.parse(await b.ev(`JSON.stringify((function(){
+        var rect = document.querySelector('.song-row').getBoundingClientRect();
+        return {x:Math.round(rect.left + rect.width / 2), y:Math.round(rect.top + rect.height / 2)};
+      })())`));
+      await b.send("Input.dispatchMouseEvent", {type:"mouseMoved", x:rowPoint.x, y:rowPoint.y});
+      await sleep(250);
+      const rowHover = JSON.parse(await b.ev(`JSON.stringify((function(){
+        var style = getComputedStyle(document.querySelector('.remark-bili-link'));
+        return {visibility:style.visibility, opacity:style.opacity, pointerEvents:style.pointerEvents, color:style.color};
+      })())`));
+      eq("行悬浮后备注图标显示", rowHover.visibility, "visible");
+      eq("行悬浮后备注图标不透明", rowHover.opacity, "1");
+      eq("行悬浮后备注图标可点击", rowHover.pointerEvents, "auto");
+      eq("仅行悬浮时备注图标仍为黑色", rowHover.color, "rgb(0, 0, 0)");
+
+      const hoverPoint = JSON.parse(await b.ev(`JSON.stringify((function(){
+        var rect = document.querySelector('.remark-bili-link').getBoundingClientRect();
+        return {x:Math.round(rect.left + rect.width / 2), y:Math.round(rect.top + rect.height / 2)};
+      })())`));
+      await b.send("Input.dispatchMouseEvent", {type:"mouseMoved", x:hoverPoint.x, y:hoverPoint.y});
+      await sleep(250);
+      eq("悬浮时变为 Bilibili 蓝", await b.ev("getComputedStyle(document.querySelector('.remark-bili-link')).color"), "rgb(0, 161, 214)");
+
+      await b.ev(`(function(){
+        var link = document.querySelector('.remark-bili-link');
+        link.addEventListener('click', function(event){event.preventDefault();});
+        link.click();
+      })()`);
+      await sleep(500);
+      check("点击图标不触发整行复制", !(await b.ev("document.body.innerText.includes('已复制：')")));
+
+      await b.send("Emulation.setDeviceMetricsOverride", {width:390, height:844, deviceScaleFactor:1, mobile:true});
+      await openPublic();
+      eq("移动端不展示备注图标", await b.ev("getComputedStyle(document.querySelector('.remark-bili-link')).display"), "none");
+      await b.send("Emulation.setDeviceMetricsOverride", {width:1440, height:900, deviceScaleFactor:1, mobile:false});
+      await openPublic();
+
+      await openEditor();
+      await b.ev(`document.querySelector('input[aria-label="备注展示B站图标"]').click()`);
+      await sleep(300);
+      eq("取消勾选后隐藏链接输入", await b.ev(`document.querySelector('input[aria-label="Bilibili 备注图标跳转链接"]')`), null);
+      await save();
+
+      const cleared = JSON.parse(await b.ev(`(async function(){
+        var r = await fetch('/api/admin/songs', {headers:{Authorization:'Bearer ' + localStorage.getItem('suzuka.token')}});
+        var d = await r.json();
+        var hit = d.songs.filter(function(s){return s.name === '___自动化测试___';})[0];
+        return JSON.stringify(hit ? {icon:hit.remark_icon, remark:hit.remark} : null);
+      })()`));
+      eq("取消勾选后移除图标配置", cleared.icon, null);
+      eq("取消勾选后保留备注文字", cleared.remark, "文字备注");
+
+      await openPublic();
+      eq("前台不再展示备注图标", await b.ev("document.querySelectorAll('.remark-bili-link').length"), 0);
+      eq("前台仍展示备注文字", await b.ev("document.querySelector('.song-row .remark-text').textContent"), "文字备注");
     });
 
     await section("歌单管理 · 批量操作与删除", async () => {
